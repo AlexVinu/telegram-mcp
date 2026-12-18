@@ -1,0 +1,86 @@
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from datetime import datetime, UTC
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from telethon.tl.types import InputPeerUser
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import access
+import server
+import settings
+
+
+class Tests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.enterContext(patch.object(access, "HOME", self.home))
+        self.chats = {"1": dict(title="Учёба", kind="Группа"), "2": dict(title="Банк", kind="Личный")}
+
+    def allow(self):
+        access.save("access.json", dict(account=42, chats={"1": self.chats["1"]}))
+
+    async def test_stdio(self):
+        params = StdioServerParameters(command=sys.executable, args=[str(ROOT/"src/server.py")],
+                                       env={"HOME": str(self.home)})
+        async with stdio_client(params) as streams, ClientSession(*streams) as client:
+            await client.initialize()
+            self.assertEqual({t.name for t in (await client.list_tools()).tools}, {"read_messages","list_chats","synced_messages"})
+            self.assertTrue((await client.call_tool("read_messages", {"chat_id":"2"})).isError)
+            self.assertFalse((await client.call_tool("list_chats", {})).isError)
+
+    async def test_saved_messages(self):
+        async def dialogs(**kwargs):
+            yield SimpleNamespace(id=42, name='Profile name')
+        async def get_me(input_peer):
+            self.assertTrue(input_peer)
+            return InputPeerUser(42,12)
+        client=SimpleNamespace(iter_dialogs=dialogs,get_me=get_me)
+        @asynccontextmanager
+        async def fake(setup):
+            yield client,42
+        with patch.object(access,'connect',fake):
+            uid,chats=await access.catalog()
+            self.assertEqual(chats,{'42':dict(title='Избранное',kind='Личный')})
+            self.assertEqual((await access.resolve_peer(client,'42',uid)).user_id,42)
+
+    async def test_block(self):
+        self.assertEqual(server.list_chats(), [])
+        self.allow()
+        self.assertEqual([x["chat_id"] for x in server.list_chats()], ["1"])
+        with patch.object(access,"connect") as conn:
+            for key in ["2", "01", "@test", "-1"]:
+                with self.assertRaises(PermissionError):
+                    await access.read(key, 1, 0)
+            with self.assertRaises(ValueError):
+                await access.read("1", 51, 0)
+            conn.assert_not_called()
+
+    async def test_account_peer_revocation(self):
+        self.allow()
+        async def entity(i):
+            return InputPeerUser(peer, 12)
+        async def messages(*args, **kwargs):
+            if revoke:
+                access.save("access.json", {})
+            yield SimpleNamespace(chat_id=1, id=8, date=datetime.now(UTC), sender_id=1, out=False, message="ok")
+        @asynccontextmanager
+        async def fake():
+            yield SimpleNamespace(get_input_entity=entity, iter_messages=messages), uid
+        with patch.object(access, "connect", fake):
+            uid, peer, revoke = 42, 1, False
+            self.assertEqual((await access.read("1", 2, 0))[0]["text"], "ok")
+            for uid, peer, revoke in [(43,1,False), (42,2,False), (42,1,True)]:
+                with self.assertRaises(PermissionError):
+                    await access.read("1", 2, 0)

@@ -1,0 +1,12 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telegram · Доступ Dot</title><link rel="stylesheet" href="/style.css"><script type="module" src="/admin.js"></script></head>
+<body><main><header>TELEGRAM MCP &nbsp; / &nbsp; ОБЛАКО</header><h1>Доступ Dot</h1>
+<form><label>Ключ владельца<input id="key" type="password" required autocomplete="off"></label><button>Открыть настройки</button></form>
+<section hidden><p id="relay" hidden></p>
+<p><b>История</b> сохраняет новые сообщения на 7 дней. <b>События</b> передают текст новых сообщений в Dot даже при выключенной истории. Для доставки нужна подписка в Dot.</p>
+<input id="search" type="search" placeholder="Поиск по названию или ID" aria-label="Поиск">
+<div id="rows"></div>
+<p>Выключение истории удалит сохранённые тексты. Выключение событий отменит подписки. Изменения сохраняются сразу.</p>
+<button id="reload">Обновить</button> <button id="exit">Выйти</button>
+<button id="revoke">Отключить ChatGPT</button>
+</section><p role="status"></p></main></body></html>

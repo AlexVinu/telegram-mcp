@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Доступ к Telegram</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><main>
+<header><b>Telegram MCP</b><span id="account">Локальные настройки</span></header>
+<h1>Доступ к чатам Telegram</h1>
+<p>«Чтение» открывает историю локальным клиентам MCP. «События Dot» дополнительно разрешают Dot читать локальную копию и получать текст новых входящих по подписке.</p>
+<section>
+<input type="search" id="search" placeholder="Поиск по названию или ID" aria-label="Поиск по названию или ID">
+<nav><button id="all" aria-pressed="true">Все</button><button id="shared" aria-pressed="false">Разрешённые</button><button id="clear">Снять все</button></nav>
+<div id="dotStatus" role="note"></div>
+<div id="rows"></div>
+<div id="local">
+<label><div>Автообновление на Mac<small>При входе, каждые 5 минут и после пропущенного запуска во сне</small></div><input id="auto" type="checkbox" aria-label="Автообновление на Mac"></label>
+<small>На Mac сохраняются последние 100 сообщений каждого выбранного чата. Снятие доступа удаляет его локальную копию после сохранения.</small>
+<div id="refresh"><small id="last"></small><button id="sync">Обновить сейчас</button></div>
+</div>
+<footer><span role="status" id="status">Загрузка…</span><button id="save" disabled>Сохранить</button></footer>
+</section>
+<small>Изменения вступят в силу после сохранения. Чтобы обновить список чатов, перезапустите настройки.</small>
+</main></body></html>
