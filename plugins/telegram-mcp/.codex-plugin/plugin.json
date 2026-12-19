@@ -1,6 +1,6 @@
 {
   "name": "telegram-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Telegram на этом устройстве. Чтение выбранных чатов и поиск задач в переписке.",
   "author": {"name": "AlexVinu"},
   "license": "MIT",

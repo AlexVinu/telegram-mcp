@@ -88,12 +88,20 @@ def runtime(dest):
 
 def main():
     parser = argparse.ArgumentParser(description='Установка Telegram MCP в Codex')
-    parser.add_argument('--catalog-only', action='store_true', help='Только добавить источник плагинов')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--runtime-only', action='store_true', help='Обновить сервер без второй карточки')
+    modes.add_argument('--catalog-only', action='store_true', help='Только добавить источник плагинов')
     parser.add_argument('--link-dot', action='store_true', help='Связать существующее подключение Telegram Mac')
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         sys.exit('Нужен Python 3.11 или новее.')
     os.umask(0o077)
+    if args.runtime_only:
+        if args.link_dot:
+            parser.error('--runtime-only не меняет подключение Dot')
+        runtime(DEST)
+        print('Локальный сервер обновлён. Каталог плагинов не изменён.')
+        return
     codex = cli()
     print('1/3 · Подготовка Telegram MCP и зависимостей…', flush=True)
     python = runtime(DEST)

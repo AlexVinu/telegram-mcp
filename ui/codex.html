@@ -160,7 +160,7 @@ if(local){
     .catch(()=>status('Сеанс завершён. Откройте панель заново из Codex.'));
   reload();
   window.addEventListener('focus',()=>{if(!selected)reload()});
-}else request('ui/initialize',{appInfo:{name:'Telegram MCP',version:'1.2.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+}else request('ui/initialize',{appInfo:{name:'Telegram MCP',version:'1.3.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
 .then(()=>post({method:'ui/notifications/initialized',params:{}}))
 .catch(()=>{if(!state)status('Попросите Codex показать список чатов текстом.')});
 </script></body></html>
