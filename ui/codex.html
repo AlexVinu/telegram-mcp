@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram MCP</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--ink:#172838;--dim:#596e80;--line:#dce5eb;--paper:#fff;--soft:#f4f7fa;--tint:#e5f2ff;--blue:#075fa0}
+@media(prefers-color-scheme:dark){:root{--ink:#edf3fa;--dim:#a4b7c9;--line:#334659;--paper:#16202b;--soft:#202f3e;--tint:#1b3c58;--blue:#96d1ff}}
+body{margin:0;color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:680px;margin:auto;border:1px solid var(--line);border-radius:18px;background:var(--paper);overflow:hidden}
+header,.heading,.row,.actions{display:flex;align-items:center;gap:10px}
+header{padding:16px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.heading{flex:1}
+h1,h2,p{margin:0}
+h1{font-size:17px;letter-spacing:-.4px}h2{font-size:15px;overflow-wrap:anywhere}
+small,p{font-size:12px;color:var(--dim)}
+button,input{color:inherit;font:inherit;border:0;border-radius:10px;padding:9px 12px}
+button{background:var(--tint);color:var(--blue);font-weight:550;cursor:pointer}
+button:hover{filter:brightness(.94)}
+button:disabled{opacity:.55;cursor:wait}
+#settings,#back{background:var(--soft)}
+section{padding:12px}
+input{width:100%;background:var(--soft);border:1px solid var(--line)}
+#list,#messages{max-height:300px;overflow:auto}
+.row{width:100%;background:transparent;text-align:left;color:var(--ink);padding:11px 6px}
+.row:hover{background:var(--soft)}
+.avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--tint);color:var(--blue);font-weight:650}
+.row div{flex:1;min-width:0;overflow-wrap:anywhere}
+small{display:block;font-weight:400}
+.actions{flex-wrap:wrap;margin-bottom:8px}
+.actions h2{flex:1}
+article{padding:10px 4px;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+article small{margin-bottom:4px}
+#note{padding:0 16px 14px;overflow-wrap:anywhere}
+#empty{text-align:center;padding:24px 12px}#empty p{margin:6px auto 16px;max-width:320px}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><div class="heading"><svg width="35" height="35" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#096CBA"/><path d="M13 21a7 7 0 0 1 7-7h24a7 7 0 0 1 7 7v17a7 7 0 0 1-7 7H30L18 54v-9a7 7 0 0 1-5-7Z" fill="#fff"/><path d="M22 25h20M22 34h12" fill="none" stroke="#096CBA" stroke-width="4" stroke-linecap="round"/></svg>
+<div><h1>Telegram</h1><small id="count">Загрузка…</small></div></div>
+<button id="settings">Настройки</button></header>
+<section id="chats" hidden>
+<input id="search" type="search" placeholder="Поиск по разрешённым чатам" aria-label="Поиск чатов">
+<div id="list"></div></section>
+<section id="empty" hidden><h2 id="welcome">Подключите Telegram</h2><p>Войдите на устройстве и выберите чаты для чтения. Коды и пароли вводите только в локальном терминале.</p><button id="connect">Открыть настройки</button></section>
+<section id="detail" hidden><div class="actions"><button id="back">← Чаты</button><h2 id="title"></h2><button id="refresh">Обновить</button></div><div id="messages"></div></section>
+<p id="note" role="status">Ожидаем данные от приложения…</p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const pending = new Map();
+let number = 0, generation = 0, state, selected;
+const local = parent===window && location.hostname==='127.0.0.1';
+const key = local ? location.hash.slice(1) : '';
+if(local)history.replaceState(null,'','/');
+function post(message) { parent.postMessage({jsonrpc:'2.0', ...message}, '*'); }
+function request(method, params) {
+  const id = ++number;
+  return new Promise((resolve,reject) => {
+    const timeout = setTimeout(() => {pending.delete(id); reject(Error());}, 35000);
+    pending.set(id, response => {
+      clearTimeout(timeout);
+      if (response.error || response.result?.isError) reject(Error());
+      else resolve(response.result);
+    });
+    post({id,method,params});
+  });
+}
+async function tool(name,args={}) {
+  const payload={name,arguments:args};
+  if(!local)return request('tools/call',payload);
+  const res=await fetch('/tool',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify(payload)});
+  if(!res.ok)throw Error();
+  return res.json();
+}
+function status(text){el('note').textContent = text}
+function node(tag,text){const n=document.createElement(tag); n.textContent=text; return n}
+function render(){
+  const list=el('list');
+  list.replaceChildren();
+  const query=el('search').value.trim().toLowerCase();
+  for(const chat of state.chats){
+    if(!chat.title.toLowerCase().includes(query)) continue;
+    const row=node('button','');
+    row.className='row';
+    const avatar=node('span',chat.saved?'★':Array.from(chat.title)[0] || '•');
+    avatar.className='avatar';
+    const name=node('div',chat.title);
+    name.dir='auto';
+    name.append(node('small',chat.kind+(chat.events?' · События Dot':'')));
+    row.append(avatar,name,node('span','›'));
+    row.onclick=()=>read(chat);
+    list.append(row);
+  }
+  if(state.chats.length && !list.children.length) list.append(node('article','Чаты не найдены'));
+}
+function overview(data){
+  if(!Array.isArray(data?.chats)) return;
+  generation++;
+  state=data;
+  selected=null;
+  el('messages').replaceChildren();
+  el('title').textContent='';
+  if (!state.chats.length) el('search').value='';
+  el('detail').hidden=true;
+  const n=state.chats.length;
+  el('count').textContent='Доступно · '+n;
+  el('empty').hidden=!!n;
+  el('settings').hidden=!n;
+  el('welcome').textContent=state.configured?'Выберите чаты':'Подключите Telegram';
+  el('chats').hidden=!n;
+  status(n?'Выберите чат, чтобы прочитать 20 последних сообщений.':'');
+  render();
+}
+async function read(chat){
+  const current=++generation;
+  selected=chat;
+  el('chats').hidden=true;
+  el('detail').hidden=false;
+  el('title').textContent=chat.title;
+  el('messages').replaceChildren();
+  el('refresh').disabled=true;
+  status('Получаем сообщения…');
+  try {
+    const res=await tool('read_messages',{chat_id:chat.chat_id,limit:20});
+    if(current!==generation)return;
+    const items=res.structuredContent?.result ?? res.structuredContent;
+    if(!Array.isArray(items))throw Error();
+    for(const item of items){
+      const article=node('article',item.text || 'Вложение без текста');
+      article.prepend(node('small',(item.outgoing?'Вы · ':'')+new Date(item.date).toLocaleString('ru-RU')));
+      el('messages').append(article);
+    }
+    status(items.length?'Сначала новые сообщения · Только чтение':'Нет сообщений');
+  }catch{
+    if(current===generation)status('Чтение недоступно. Проверьте права или попросите Codex прочитать чат.');
+  }finally{if(current===generation)el('refresh').disabled=false}
+}
+el('search').oninput=render;
+el('back').onclick=()=>overview(state);
+el('refresh').onclick=()=>read(selected);
+el('settings').onclick=el('connect').onclick=async function(){
+  this.disabled=true;
+  try{
+    const result=await tool('open_telegram_settings');
+    status(result.content[0].text);
+  }catch{status('Попросите Codex открыть настройки Telegram на устройстве.')}
+  finally{this.disabled=false}
+};
+window.addEventListener('message',e=>{
+  if(local || e.source!==parent || e.data?.jsonrpc!=='2.0')return;
+  const msg=e.data;
+  if(msg.method==='ui/notifications/tool-result')overview(msg.params?.structuredContent);
+  else if(pending.has(msg.id)){
+    pending.get(msg.id)(msg);
+    pending.delete(msg.id);
+  }
+});
+if(local){
+  const reload=()=>tool('show_telegram').then(res=>overview(res.structuredContent))
+    .catch(()=>status('Сеанс завершён. Откройте панель заново из Codex.'));
+  reload();
+  window.addEventListener('focus',()=>{if(!selected)reload()});
+}else request('ui/initialize',{appInfo:{name:'Telegram MCP',version:'1.1.0'},appCapabilities:{},protocolVersion:'2026-01-26'})
+.then(()=>post({method:'ui/notifications/initialized',params:{}}))
+.catch(()=>{if(!state)status('Попросите Codex показать список чатов текстом.')});
+</script></body></html>

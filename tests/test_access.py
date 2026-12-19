@@ -36,7 +36,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                                        env={k: str(self.home) for k in ("HOME", "USERPROFILE", "LOCALAPPDATA")})
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             await client.initialize()
-            self.assertEqual({t.name for t in (await client.list_tools()).tools}, {"read_messages","list_chats","synced_messages"})
+            tools = {t.name:t for t in (await client.list_tools()).tools}
+            self.assertEqual(set(tools), {"read_messages","list_chats","synced_messages",
+                                          "show_telegram","open_telegram_settings"})
+            uri = tools["show_telegram"].meta["ui"]["resourceUri"]
+            resource = (await client.read_resource(uri)).contents[0]
+            self.assertEqual(resource.mimeType, "text/html;profile=mcp-app")
+            self.assertIn("ui/initialize", resource.text)
+            self.assertIn("window", tools["show_telegram"].inputSchema["properties"])
+            self.assertFalse(tools["open_telegram_settings"].annotations.readOnlyHint)
             self.assertTrue((await client.call_tool("read_messages", {"chat_id":"2"})).isError)
             self.assertFalse((await client.call_tool("list_chats", {})).isError)
 

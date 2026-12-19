@@ -30,6 +30,14 @@ def configure(enabled, discovery=False):
 
 
 def configure_mac(enabled, discovery=False):
+    runtime = access.HOME/'runtime'
+    live = bool(enabled and (discovery or access.load('access.json').get('events'))
+                and access.load('tunnel.json').get('id'))
+    if live:
+        import dot_tunnel
+        # A separate Codex installation can reuse the already running launchd bundle.
+        if not dot_tunnel.CLIENT.is_file() and not (runtime/'tunnel-client').is_file():
+            raise FileNotFoundError('tunnel-client')
     if AGENT.exists():
         existing = plistlib.loads(AGENT.read_bytes())
         owned = {str(access.HOME/'runtime'/name) for name in ('local_sync.py','dot_live.py')}
@@ -47,16 +55,13 @@ def configure_mac(enabled, discovery=False):
         AGENT.unlink()
     if not enabled:
         return
-    runtime = access.HOME/'runtime'
     runtime.mkdir(exist_ok=True, mode=0o700)
     for name in ('telethon','rsa','pyasn1','pyaes'):
         source = Path(importlib.util.find_spec(name).origin).parent
         shutil.copytree(source, runtime/name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
-    live = bool((discovery or access.load('access.json').get('events')) and access.load('tunnel.json').get('id'))
     for name in ('host.py','vault.py','access.py','local_sync.py','dot_events.py','dot_tunnel.py','dot_http.py','dot_live.py'):
         shutil.copyfile(Path(__file__).with_name(name), runtime/name)
-    if live:
-        import dot_tunnel
+    if live and dot_tunnel.CLIENT.is_file():
         for name in ('tunnel-client', 'cloudflared', 'cloudflared-manifest.json'):
             source = dot_tunnel.CLIENT.with_name(name)
             if name == 'tunnel-client' or source.is_file():

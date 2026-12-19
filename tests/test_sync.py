@@ -69,6 +69,23 @@ class SyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls,[1])
         self.assertFalse(sync.cached('1')['messages'])
 
+    def test_codex_setup_keeps_existing_mac_tunnel(self):
+        import dot_tunnel
+        access.save('tunnel.json', {'id':'test'})
+        agent = self.root / 'sync.plist'
+        runtime = self.root / 'runtime'
+        runtime.mkdir()
+        with patch.object(startup, 'AGENT', agent), patch.object(startup, 'DOMAIN', 'gui/test'), \
+                patch.object(startup, 'launch', return_value=True) as launch, \
+                patch.object(dot_tunnel, 'CLIENT', self.root / 'missing'), patch.object(startup.subprocess, 'run'):
+            with self.assertRaises(FileNotFoundError):
+                startup.configure_mac(True, discovery=True)
+            launch.assert_not_called()
+            (runtime / 'tunnel-client').write_text('existing')
+            startup.configure_mac(True, discovery=True)
+            self.assertTrue(plistlib.loads(agent.read_bytes())['KeepAlive'])
+            self.assertEqual((runtime / 'tunnel-client').read_text(), 'existing')
+
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS launchd')
     def test_agent(self):
         file=self.root/'test.plist'
