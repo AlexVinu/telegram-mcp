@@ -39,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--gitleaks', metavar='PATH', help='Run Gitleaks on a clean copy')
     parser.add_argument('--zip', action='store_true', help='Write a source archive to dist/')
+    parser.add_argument('--codex-zip', action='store_true', help='Build the Codex installer bundle')
     args = parser.parse_args()
     errors = []
     for path in PRIVATE:
@@ -68,6 +69,27 @@ def main():
     if errors:
         sys.exit('\n'.join(errors))
     print(f'Checked {len(names)} files and {len(PRIVATE)} ignore rules.')
+    if args.codex_zip:
+        selected = {'LICENSE', 'SECURITY.md', 'requirements.txt', 'Настройки.command',
+                    'Установить в Codex.command', 'Install-Codex.cmd', 'scripts/install_codex.py',
+                    'scripts/telegram.py', 'tests/check_tunnel.py', 'docs/codex.md', 'docs/assets/codex.png'}
+        selected.update(n for n in names if n.startswith(('src/', 'ui/', 'plugins/telegram-mcp/')))
+        missing = selected - set(names)
+        if missing:
+            sys.exit(f'Missing installer files: {sorted(missing)}')
+        out = ROOT / 'dist/Telegram-MCP-Codex.zip'
+        out.parent.mkdir(exist_ok=True)
+        with zipfile.ZipFile(out, 'w') as archive:
+            for name in sorted(selected):
+                rel = 'README.md' if name == 'docs/codex.md' else name
+                entry = zipfile.ZipInfo('Telegram MCP/' + rel)
+                entry.create_system = 3
+                entry.external_attr = (0o100755 if name.endswith('.command') else 0o100644) << 16
+                data = (ROOT / name).read_bytes()
+                if name.endswith('.cmd'):
+                    data = data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+                archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
+        print(out.relative_to(ROOT))
     if args.gitleaks or args.zip:
         with tempfile.TemporaryDirectory() as td:
             copy=Path(td)/'source'

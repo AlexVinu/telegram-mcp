@@ -1,0 +1,27 @@
+{
+  "name": "telegram-mcp",
+  "version": "1.1.0",
+  "description": "Telegram на этом устройстве. Чтение выбранных чатов и поиск задач в переписке.",
+  "author": {"name": "AlexVinu"},
+  "license": "MIT",
+  "homepage": "https://github.com/AlexVinu/telegram-mcp",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Telegram MCP",
+    "shortDescription": "Читайте выбранные чаты из Codex",
+    "longDescription": "Откройте список разрешённых чатов, прочитайте последние сообщения или соберите задачи. Вход и выбор чатов проходят на устройстве. Плагин не отправляет сообщения.",
+    "developerName": "AlexVinu",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read"],
+    "brandColor": "#096CBA",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg",
+    "defaultPrompt": [
+      "Открой панель Telegram",
+      "Покажи задачи и сроки из последних сообщений в Избранном",
+      "Открой локальные настройки доступа к Telegram"
+    ],
+    "screenshots": ["./assets/panel.png"]
+  }
+}

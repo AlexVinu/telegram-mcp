@@ -1,0 +1,72 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch, Mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'scripts'))
+import access
+import codex_panel
+import install_codex
+import server
+
+
+class CodexTests(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(access, 'HOME', self.home))
+
+    def test_dashboard_only_discloses_permitted_metadata(self):
+        access.save('api.json', {'api_hash':'secret'})
+        access.save('inbox.json', {'chats':{'2':{'title':'private'}}})
+        access.save('access.json', {'account':42,'chats':{'1':{'title':'Study'},'42':{'title':'Saved'}},
+                                   'events':['1','2'],'auto':True})
+        ctx = Mock()
+        ctx.session.client_params.capabilities.extensions = {'io.modelcontextprotocol/ui':{}}
+        data = server.show_telegram(ctx)
+        self.assertNotIn('secret', str(data))
+        self.assertNotIn('private', str(data))
+        self.assertEqual([x['chat_id'] for x in data.structuredContent['chats']], ['42','1'])
+        self.assertTrue(data.structuredContent['chats'][1]['events'])
+        access.save('access.json', {})
+        self.assertFalse(server.show_telegram(ctx).structuredContent['chats'])
+
+    def test_browser_mode_does_not_send_titles_to_model(self):
+        ctx = Mock()
+        ctx.session.client_params.capabilities.extensions = {}
+        with patch.object(codex_panel, 'open_window', return_value='Открыто'), \
+                patch.object(codex_panel, 'snapshot') as snapshot:
+            self.assertEqual(server.show_telegram(ctx).content[0].text, 'Открыто')
+            snapshot.assert_not_called()
+
+    def test_settings_is_owner_controlled(self):
+        with patch.object(sys, 'platform', 'darwin'), patch.object(codex_panel.subprocess, 'run') as run:
+            run.return_value.stdout = 'secret-token'
+            message = server.open_telegram_settings()
+            self.assertEqual(run.call_args.args[0][:3], ['/usr/bin/open','-a','Terminal'])
+            self.assertNotIn('secret-token', message)
+            self.assertNotIn('http', message)
+            run.side_effect = OSError
+            self.assertIn('Не удалось', server.open_telegram_settings())
+
+    def test_marketplace_is_portable_and_separate(self):
+        path = self.home / 'Локальная папка'
+        market = install_codex.marketplace(path, Path(sys.executable))
+        catalog = json.loads((market / '.agents/plugins/marketplace.json').read_text())
+        plugin = market / catalog['plugins'][0]['source']['path']
+        info = json.loads((plugin / '.codex-plugin/plugin.json').read_text())
+        self.assertEqual(info['version'], json.loads((ROOT / 'plugin.json').read_text())['version'])
+        self.assertEqual(info['name']+'@'+catalog['name'], install_codex.SELECTOR)
+        self.assertTrue((plugin / info['interface']['logo']).is_file())
+        self.assertTrue((plugin / info['skills'] / 'telegram/SKILL.md').is_file())
+        config = json.loads((plugin / info['mcpServers']).read_text())['mcpServers']['telegram']
+        self.assertEqual(config['args'][-1], str(path / 'src/server.py'))
+        self.assertFalse(list(market.rglob('*.session')))
+
+    def test_do_not_replace_unrelated_folder(self):
+        with self.assertRaises(SystemExit):
+            install_codex.runtime(self.home)
+        self.assertEqual(list(self.home.iterdir()), [])

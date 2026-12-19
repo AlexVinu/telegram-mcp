@@ -4,3 +4,4 @@
 *.mjs text eol=lf
 *.md text eol=lf
 *.png binary
+*.cmd text eol=crlf

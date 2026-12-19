@@ -20,6 +20,7 @@ mkdir -p work
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.venv/browsers"
 .venv/bin/playwright install chromium --only-shell
 .venv/bin/python tests/ui_check.py
+.venv/bin/python tests/check_widget.py
 ```
 
 Установите [официальный клиент туннеля](dot.md#установка-клиента), затем выполните `.venv/bin/python tests/check_tunnel.py`. Проверка использует локальный эмулятор OpenAI и тестовый получатель уведомлений. Она не подписывает реальную рабочую область на сообщения.
@@ -52,6 +53,10 @@ npm ci
 npm audit
 npx wrangler deploy --dry-run -c wrangler.example.json
 ```
+
+## Установочный архив Codex
+
+Выполните `python3 scripts/check_release.py --codex-zip`. Архив `dist/Telegram-MCP-Codex.zip` включает установщик, исходники, интерфейс, шаблон карточки и инструкции. Файл .mcp.json с путями пользователя генерируется при установке. Проверяйте установку из распакованного архива в отдельном профиле и сверяйте `codex plugin list -m telegram-local --json` и `codex mcp list --json`.
 
 ## Подготовка к публикации
 
