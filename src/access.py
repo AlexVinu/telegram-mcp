@@ -58,12 +58,13 @@ async def connect(setup=False, live=False):
                 await client.start(phone=lambda: input("Телефон с кодом страны: "),
                                    code_callback=lambda: getpass("Код Telegram: "),
                                    password=lambda: getpass("Пароль 2FA: "))
-                save("api.json", credentials)
             else:
                 await client.connect()
             user = await client.get_me()
             if not user or user.bot:
                 raise PermissionError
+            if setup:
+                save("api.json", credentials)
             yield client, user.id
         finally:
             await client.disconnect()

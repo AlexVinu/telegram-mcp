@@ -6,7 +6,7 @@ import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from datetime import datetime, UTC
 
 from mcp import ClientSession, StdioServerParameters
@@ -39,6 +39,36 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({t.name for t in (await client.list_tools()).tools}, {"read_messages","list_chats","synced_messages"})
             self.assertTrue((await client.call_tool("read_messages", {"chat_id":"2"})).isError)
             self.assertFalse((await client.call_tool("list_chats", {})).isError)
+
+    async def test_interactive_login_does_not_save_challenges(self):
+        async def start(phone, code_callback, password):
+            self.assertEqual((phone(), code_callback(), password()), ('phone', 'code', 'password'))
+
+        async def dialogs(**kwargs):
+            yield SimpleNamespace(id=1, name='Study', is_group=True, is_channel=False)
+
+        client = SimpleNamespace(start=start, get_me=AsyncMock(return_value=SimpleNamespace(id=42, bot=False)),
+                                 iter_dialogs=dialogs, disconnect=AsyncMock())
+        with patch.object(access, 'TelegramClient', return_value=client), patch('builtins.print'), \
+                patch('builtins.input', side_effect=['1234', 'phone']), \
+                patch.object(access, 'getpass', side_effect=['api-secret', 'code', 'password']):
+            uid, chats = await access.catalog()
+        self.assertEqual(uid, 42)
+        self.assertEqual(set(chats), {'1', '42'})
+        self.assertEqual(access.load('api.json'), {'api_id':1234, 'api_hash':'api-secret'})
+        self.assertEqual(server.list_chats(), [])
+        client.disconnect.assert_awaited_once()
+
+    async def test_rejected_login(self):
+        for identity in [None, SimpleNamespace(id=42, bot=True)]:
+            client = SimpleNamespace(start=AsyncMock(), get_me=AsyncMock(return_value=identity),
+                                     disconnect=AsyncMock())
+            with patch.object(access, 'TelegramClient', return_value=client), patch('builtins.print'), \
+                    patch('builtins.input', return_value='1234'), patch.object(access, 'getpass', return_value='fake'), \
+                    self.assertRaises(PermissionError):
+                await access.catalog()
+            client.disconnect.assert_awaited_once()
+            self.assertEqual(access.load('api.json'), {})
 
     async def test_saved_messages(self):
         async def dialogs(**kwargs):
