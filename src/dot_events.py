@@ -218,6 +218,10 @@ def drain():
             if not row:
                 return
             pair = (row['id'],row['eid'])
+            stamp = datetime.fromisoformat(json.loads(row['body'])['timestamp']).timestamp()
+            if stamp < now() - 7*86400:
+                db.execute('DELETE FROM outbox WHERE sub=? AND eid=?', pair)
+                continue
             db.execute('UPDATE outbox SET due=? WHERE sub=? AND eid=?',(now()+60,*pair))
         owner, chats = allowed()
         if owner!=row['owner'] or row['chat'] not in chats or row['expires']<=now():
@@ -232,9 +236,11 @@ def drain():
                 continue
             if status==410:
                 db.execute('DELETE FROM subs WHERE id=?',(row['id'],))
-            elif (status in (408,429) or status>=500) and row['tries']<5:
+            elif status in (408,429) or status>=500:
+                # A long outage must not turn a failed request into a delivery receipt.
+                delay = min(300, 10 * 2**min(row['tries'], 5))
                 db.execute('UPDATE outbox SET tries=tries+1,due=? WHERE sub=? AND eid=?',
-                           (now()+10*2**row['tries'],*pair))
+                           (now()+delay,*pair))
             else:
                 db.execute('DELETE FROM outbox WHERE sub=? AND eid=?',pair)
                 db.execute('INSERT OR IGNORE INTO delivered VALUES(?,?,?)',(*pair,now()))

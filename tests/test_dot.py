@@ -92,6 +92,59 @@ class DotTests(unittest.TestCase):
         events.subscribe(self.p,remove=True)
         self.assertIsNone(events.backlog('1'))
 
+    def test_outage_longer_than_first_six_retries(self):
+        events.subscribe(self.p)
+        self.clock += 10
+        dot_live.incoming(42, self.msg(31))
+        self.send.side_effect = ConnectionError
+        for _ in range(8):
+            events.drain()
+            self.clock += 301
+        with events.database() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM outbox').fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT count(*) FROM delivered').fetchone()[0], 0)
+        self.send.side_effect = lambda *args: (204, b'')
+        events.drain()
+        self.assertEqual(access.load('delivery.json')['status'], 204)
+        dot_live.incoming(42, self.msg(31))
+        events.drain()
+        self.assertEqual(self.send.call_count, 10)
+
+    def test_renewals_do_not_extend_message_retention(self):
+        events.subscribe(self.p)
+        self.clock += 10
+        dot_live.incoming(42, self.msg(31))
+        for _ in range(15):
+            self.clock += 43200
+            events.subscribe(self.p)
+        before = self.send.call_count
+        events.drain()
+        self.assertEqual(self.send.call_count, before)
+        with events.database() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM outbox').fetchone()[0], 0)
+
+    def test_interrupted_history_replayed_once(self):
+        events.subscribe(self.p)
+        self.clock += 60
+        since = events.backlog('1')
+        offline = True
+        async def entity(i):
+            return InputPeerUser(i, 84)
+        async def history(peer, limit):
+            yield self.msg(12)
+            if offline:
+                raise ConnectionError
+            yield self.msg(11)
+        client = SimpleNamespace(get_input_entity=entity, iter_messages=history)
+        asyncio.run(local_sync.sync(session=(client, 42)))
+        self.assertEqual(events.backlog('1'), since)
+        offline = False
+        for _ in range(2):
+            asyncio.run(local_sync.sync(session=(client, 42)))
+            events.drain()
+        delivered = [json.loads(c.args[2])['data']['message_id'] for c in self.send.call_args_list[1:]]
+        self.assertEqual(delivered, ['11','12'])
+
     def test_saved_messages(self):
         local_sync.select(42,{'42':dict(title='Избранное')},True,['42'])
         events.subscribe(dict(self.p,arguments={'chat_id':'42'}))
