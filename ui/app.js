@@ -67,9 +67,9 @@ function render(saved = false) {
   el("dotStatus").hidden = state.personal;
   if (!state.personal) {
     const n = Object.values(state.dot.subscriptions || {}).reduce((a,b)=>a+b,0);
-    const connection = state.demo ? "Демо" : !state.dot.configured ? "Туннель не настроен" : state.dot.ready ? "Туннель подключён" : "Туннель не готов";
+    const connection = state.mobile ? "Запуск вручную из терминала" : state.demo ? "Демо" : !state.dot.configured ? "Туннель не настроен" : state.dot.ready ? "Туннель подключён" : "Туннель не готов";
     el("dotStatus").textContent = !el("auto").checked ? "Для событий включите автообновление" :
-      connection + " · Подписок: " + n + (events.size && !state.dot.configured && !state.demo ? ". После сохранения запустите мастер подключения Dot" : "");
+      connection + " · Подписок: " + n + (events.size && !state.mobile && !state.dot.configured && !state.demo ? ". После сохранения запустите мастер подключения Dot" : "");
   }
   el("status").textContent = (saved ? "Сохранено · " : "") + "Выбрано " + selected.size;
 }
@@ -79,6 +79,9 @@ async function start() {
   selected = new Set(state.selected);
   events = new Set(state.events);
   el("account").textContent = state.demo ? "Демо · без записи" : "Аккаунт " + state.account;
+  if (state.mobile) {
+    document.querySelector("#local label small").textContent = "После сохранения запустите mobile-run в терминале. При закрытии процесса обновления прекратятся.";
+  }
   if (state.personal) {
     document.querySelector("h1").textContent = "Какие чаты подключить к облаку?";
     document.querySelector("p").textContent = "Выберите до 30 чатов. Названия и ID появятся в Cloudflare. История и события включаются отдельно в облачной панели.";
@@ -114,7 +117,7 @@ async function start() {
       state = await request("/save", {ids: [...selected], events: [...events], auto: el("auto").checked, revision: state.revision});
       render(true);
       if (state.warning) el("status").textContent = state.warning;
-      if (!state.demo && !state.personal) el("last").textContent = !selected.size ? "Нет выбранных чатов" : state.auto && !state.warning ? "Автообновление включено" : "Ручной режим";
+      if (!state.demo && !state.personal) el("last").textContent = !selected.size ? "Нет выбранных чатов" : state.auto && !state.warning ? (state.mobile ? "Нужен запуск mobile-run" : "Автообновление включено") : "Ручной режим";
       if (state.personal) {
         document.querySelector("section").inert = true;
         el("status").textContent = "Готово. Вернитесь в Терминал";

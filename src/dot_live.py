@@ -60,13 +60,13 @@ async def deliver(wake):
             pass
 
 
-async def main():
+async def main(session_key=None):
     wake=asyncio.Event()
     task=asyncio.current_task()
     if sys.platform != "win32":
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM,task.cancel)
     async with asyncio.TaskGroup() as group:
-        group.create_task(dot_tunnel.run())
+        group.create_task(dot_tunnel.run(session_key))
         policy=access.load('access.json')
         if policy.get('auto') and policy.get('chats'):
             group.create_task(telegram(wake))

@@ -86,13 +86,13 @@ def ready():
         return False
 
 
-async def run():
+async def run(session_key=None):
     tid=access.load('tunnel.json').get('id')
     if not tid:
         return
     while True:
         try:
-            key=await asyncio.to_thread(vault.credential)
+            key=session_key or await asyncio.to_thread(vault.credential)
             with bridge(tid,key) as (path,env):
                 (access.HOME/'health.url').unlink(missing_ok=True)
                 proc=await asyncio.create_subprocess_exec(str(CLIENT),'run','--config',str(path),env=env,

@@ -10,7 +10,8 @@ import vault
 from dot_http import SERVER_NAME
 
 
-def main():
+def main(foreground=None):
+    mobile = foreground is not None
     access.HOME.mkdir(mode=0o700,parents=True,exist_ok=True)
     policy=access.load('access.json')
     existing=access.load('tunnel.json').get('id') or access.load('pending-tunnel.json').get('id')
@@ -23,7 +24,7 @@ def main():
         print(SERVER_NAME+' · '+existing)
     tid=input('Enter — использовать этот туннель, либо введите другой ID: ' if existing else 'ID туннеля: ').strip() or existing or ''
     if tid=='ВЫКЛ':
-        disconnect(policy)
+        disconnect(policy, mobile)
         return
     if not re.fullmatch(r'tunnel_[a-zA-Z0-9_-]{8,100}',tid):
         sys.exit('Неверный ID')
@@ -38,9 +39,13 @@ def main():
     with tunnel.bridge(tid,key) as (path,env):
         subprocess.run([str(tunnel.CLIENT),'doctor','--config',str(path)],env=env,
                        timeout=40,capture_output=True,check=True)
-    vault.store(key)
+    if not mobile:
+        vault.store(key)
     (access.HOME / 'health.url').unlink(missing_ok=True)
     access.save('tunnel.json',dict(id=tid))
+    if mobile:
+        foreground(key)
+        return
     startup.configure(True, discovery=not policy.get('events'))
     print('Локальная проверка пройдена. Ожидаю готовности туннеля…')
     import time
@@ -54,12 +59,16 @@ def main():
     sys.exit('Готовность не подтверждена. Проверьте права ключа, сеть и доступ к хранилищу ключей.')
 
 
-def disconnect(policy):
+def disconnect(policy, mobile=False):
     import local_sync
     if policy.get('account'):
         local_sync.select(policy['account'],policy['chats'],policy.get('auto',False))
     access.save('tunnel.json',{})
     access.save('tunnel-state.json',{})
+    access.save('pending-tunnel.json',{})
+    if mobile:
+        print('Подписки удалены. Отзовите ключ в OpenAI Platform.')
+        return
     try:
         startup.configure(bool(policy.get('auto') and policy['chats']))
     finally:

@@ -15,7 +15,7 @@ import time
 UI = Path(__file__).resolve().parents[1] / "ui"
 
 
-def panel(uid, chats, demo=False, selection=None):
+def panel(uid, chats, demo=False, selection=None, mobile=False):
     token = secrets.token_urlsafe(32)
     owner, previous = (None, {}) if demo or selection is not None else access.snapshot()
     selected = list(previous.keys() & chats.keys()) if uid == owner else []
@@ -78,7 +78,8 @@ def panel(uid, chats, demo=False, selection=None):
                     local_sync.select(uid, {i: chats[i] for i in ids}, auto, requested)
                     warning = ""
                     try:
-                        startup.configure(auto and bool(ids))
+                        if not mobile:
+                            startup.configure(auto and bool(ids))
                     except Exception:
                         warning = "Права сохранены. Не удалось настроить фоновую задачу. Проверьте автозапуск и повторите сохранение."
                 elif demo:
@@ -94,7 +95,7 @@ def panel(uid, chats, demo=False, selection=None):
             if not demo and selection is None:
                 status = dot_status(uid)
             self.respond(json.dumps(dict(chats=chats, events=enabled, dot=status, selected=selected, account=str(uid),
-                                         demo=demo, personal=selection is not None, revision=revision,
+                                         demo=demo, mobile=mobile, personal=selection is not None, revision=revision,
                                          auto=auto, warning=warning, finished=access.load("inbox.json").get("finished") if not demo else None)).encode())
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
@@ -126,10 +127,11 @@ def main():
         lock = (access.HOME / "settings.lock").open("a")
         system_host.exclusive(lock)
         uid, chats = asyncio.run(access.catalog())
-    server, url = panel(uid, chats, demo)
+    mobile = "--mobile" in sys.argv
+    server, url = panel(uid, chats, demo, mobile=mobile)
     with server:
         print("Настройки открыты. После сохранения нажмите Ctrl+C в Терминале.")
-        if not webbrowser.open(url):
+        if mobile or not webbrowser.open(url):
             print(url)
         server.serve_forever()
 

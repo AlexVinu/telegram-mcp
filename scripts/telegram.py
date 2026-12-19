@@ -78,7 +78,8 @@ def run(*args):
 
 def main():
     parser = argparse.ArgumentParser(description='Telegram MCP')
-    parser.add_argument('action', choices=['install', 'demo', 'settings', 'tunnel', 'check', 'dot'])
+    parser.add_argument('action', choices=['install', 'demo', 'settings', 'tunnel', 'check', 'dot',
+                                            'mobile-settings', 'mobile-run', 'probe'])
     action = parser.parse_args().action
     if sys.version_info < (3, 11):
         sys.exit('Требуется Python 3.11 или новее.')
@@ -95,6 +96,12 @@ def main():
         install_tunnel()
     elif action == 'check':
         run('tests/check_tunnel.py')
+    elif action == 'mobile-settings':
+        run('src/settings.py', '--mobile')
+    elif action == 'mobile-run':
+        run('src/mobile_run.py')
+    elif action == 'probe':
+        run('tests/check_tunnel.py', '--probe')
     elif action == 'dot':
         run('src/dot_setup.py')
     elif action == 'settings':

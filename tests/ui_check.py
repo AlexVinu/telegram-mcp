@@ -5,6 +5,27 @@ from playwright.sync_api import sync_playwright
 
 
 class Browser(Tests):
+    def test_mobile(self):
+        configure = self.enterContext(patch.object(settings.startup, "configure"))
+        http, url = settings.panel(42, self.chats, mobile=True)
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        self.addCleanup(http.server_close)
+        self.addCleanup(http.shutdown)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width":360, "height":700})
+            page.set_default_timeout(4000)
+            page.goto(url)
+            page.get_by_text("mobile-run", exact=False).wait_for()
+            page.locator("#chat-1").check()
+            page.locator("#dot-1").check()
+            page.locator("#save").click()
+            page.get_by_text("Сохранено", exact=False).wait_for()
+            assert settings.dot_events.allowed()[1] == {"1"}
+            assert page.evaluate("document.body.scrollWidth <= innerWidth")
+            configure.assert_not_called()
+            browser.close()
+
     def test_browser(self):
         configure=self.enterContext(patch.object(settings.startup,"configure"))
         self.chats["42"] = dict(title="Избранное",kind="Личный")
@@ -57,4 +78,4 @@ class Browser(Tests):
 
 if __name__ == "__main__":
     import unittest
-    unittest.main(defaultTest="Browser.test_browser")
+    unittest.main(defaultTest=["Browser.test_browser", "Browser.test_mobile"])
