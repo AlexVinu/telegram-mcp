@@ -33,7 +33,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stdio(self):
         params = StdioServerParameters(command=sys.executable, args=[str(ROOT/"src/server.py")],
-                                       env={"HOME": str(self.home)})
+                                       env={k: str(self.home) for k in ("HOME", "USERPROFILE", "LOCALAPPDATA")})
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             await client.initialize()
             self.assertEqual({t.name for t in (await client.list_tools()).tools}, {"read_messages","list_chats","synced_messages"})

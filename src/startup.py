@@ -10,7 +10,7 @@ import time
 import access
 
 LABEL = 'local.telegram-mcp.sync'
-DOMAIN = f'gui/{os.getuid()}'
+DOMAIN = f'gui/{os.getuid()}' if sys.platform == 'darwin' else None
 AGENT = Path.home() / 'Library/LaunchAgents' / (LABEL+'.plist')
 
 
@@ -23,6 +23,12 @@ def installed():
 
 
 def configure(enabled, discovery=False):
+    if sys.platform != 'darwin':
+        raise NotImplementedError
+    configure_mac(enabled, discovery)
+
+
+def configure_mac(enabled, discovery=False):
     if AGENT.exists():
         existing = plistlib.loads(AGENT.read_bytes())
         owned = {str(access.HOME/'runtime'/name) for name in ('local_sync.py','dot_live.py')}
@@ -46,7 +52,7 @@ def configure(enabled, discovery=False):
         source = Path(importlib.util.find_spec(name).origin).parent
         shutil.copytree(source, runtime/name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
     live = bool((discovery or access.load('access.json').get('events')) and access.load('tunnel.json').get('id'))
-    for name in ('access.py','local_sync.py','dot_events.py','dot_tunnel.py','dot_http.py','dot_live.py'):
+    for name in ('host.py','access.py','local_sync.py','dot_events.py','dot_tunnel.py','dot_http.py','dot_live.py'):
         shutil.copyfile(Path(__file__).with_name(name), runtime/name)
     if live:
         import dot_tunnel

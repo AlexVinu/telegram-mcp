@@ -1,5 +1,5 @@
 import asyncio
-import fcntl
+import host
 import json
 import os
 from contextlib import asynccontextmanager
@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 
 from telethon import TelegramClient, utils
 
-HOME = Path.home() / "Library/Application Support/TelegramMCP"
+HOME = host.data_dir()
 os.umask(0o077)
 
 
@@ -22,8 +22,12 @@ def load(name):
 
 def save(name, value):
     with NamedTemporaryFile(mode="w", dir=HOME, delete=False) as tmp:
-        json.dump(value, tmp)
-    os.replace(tmp.name, HOME / name)
+        path = Path(tmp.name)
+    try:
+        path.write_text(json.dumps(value), encoding="utf-8")
+        host.replace(path, HOME / name)
+    finally:
+        path.unlink(missing_ok=True)
 
 
 @asynccontextmanager
@@ -32,7 +36,7 @@ async def connect(setup=False, live=False):
     with (HOME / "lock").open("a") as lock:
         for attempt in range(60):
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                host.exclusive(lock)
                 break
             except BlockingIOError:
                 if live or attempt==59:

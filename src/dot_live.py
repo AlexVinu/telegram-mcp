@@ -1,6 +1,7 @@
 """One Telegram session shared cooperatively with settings and stdio reads."""
 import asyncio
 import signal
+import sys
 import time
 from telethon import events, errors
 import access
@@ -62,7 +63,8 @@ async def deliver(wake):
 async def main():
     wake=asyncio.Event()
     task=asyncio.current_task()
-    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM,task.cancel)
+    if sys.platform != "win32":
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM,task.cancel)
     async with asyncio.TaskGroup() as group:
         group.create_task(dot_tunnel.run())
         policy=access.load('access.json')

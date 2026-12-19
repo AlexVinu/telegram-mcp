@@ -69,6 +69,7 @@ class SyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls,[1])
         self.assertFalse(sync.cached('1')['messages'])
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'macOS launchd')
     def test_agent(self):
         file=self.root/'test.plist'
         with patch.object(startup,'AGENT',file),patch.object(startup,'launch',side_effect=[True,True,True,True,False]):

@@ -1,5 +1,5 @@
 import asyncio
-import fcntl
+import host as system_host
 import json
 import secrets
 import sys
@@ -124,7 +124,7 @@ def main():
     else:
         access.HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
         lock = (access.HOME / "settings.lock").open("a")
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        system_host.exclusive(lock)
         uid, chats = asyncio.run(access.catalog())
     server, url = panel(uid, chats, demo)
     with server:

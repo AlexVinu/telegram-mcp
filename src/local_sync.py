@@ -1,6 +1,6 @@
 """One bounded snapshot per selected chat. Invoked by launchd and on demand."""
 import asyncio
-import fcntl
+import host
 import time
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone
@@ -15,7 +15,7 @@ LIMIT = 100
 @contextmanager
 def locked():
     with (access.HOME / 'sync.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        host.exclusive(lock, wait=True)
         yield
 
 
