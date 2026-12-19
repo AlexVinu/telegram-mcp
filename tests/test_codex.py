@@ -89,3 +89,22 @@ class CodexTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             install_codex.runtime(self.home)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_personal_bundle_preserves_connector_only(self):
+        import zipfile
+        import build_personal
+        source = self.home / 'export.zip'
+        output = self.home / 'bundle.zip'
+        connector = 'asdk_app_' + '2' * 32
+        with zipfile.ZipFile(source, 'w') as archive:
+            archive.writestr(build_personal.MANIFEST, json.dumps(dict(
+                name='demo', author={'name':'test'}, interface={'developerName':'test'})))
+            archive.writestr('.app.json', json.dumps({'apps':{'demo':{'id':connector}}}))
+            archive.writestr('private.txt', 'private')
+        build_personal.build(source, output)
+        with zipfile.ZipFile(output) as archive:
+            self.assertNotIn('private.txt', archive.namelist())
+            self.assertEqual(json.loads(archive.read('.app.json'))['apps']['demo']['id'], connector)
+            self.assertIn('telegram', json.loads(archive.read('.mcp.json'))['mcpServers'])
+        with self.assertRaises(FileExistsError):
+            build_personal.build(source, output)
