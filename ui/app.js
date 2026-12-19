@@ -68,8 +68,8 @@ function render(saved = false) {
   if (!state.personal) {
     const n = Object.values(state.dot.subscriptions || {}).reduce((a,b)=>a+b,0);
     const connection = state.demo ? "Демо" : !state.dot.configured ? "Туннель не настроен" : state.dot.ready ? "Туннель подключён" : "Туннель не готов";
-    el("dotStatus").textContent = !el("auto").checked ? "Для событий включите автообновление на Mac" :
-      connection + " · Подписок: " + n + (events.size && !state.dot.configured && !state.demo ? ". После сохранения откройте «Подключить Dot.command»" : "");
+    el("dotStatus").textContent = !el("auto").checked ? "Для событий включите автообновление" :
+      connection + " · Подписок: " + n + (events.size && !state.dot.configured && !state.demo ? ". После сохранения запустите мастер подключения Dot" : "");
   }
   el("status").textContent = (saved ? "Сохранено · " : "") + "Выбрано " + selected.size;
 }
@@ -135,4 +135,4 @@ async function start() {
     }, 10000);
   }
 }
-start().catch(() => el("status").textContent = "Запустите «Настройки.command» заново.");
+start().catch(() => el("status").textContent = "Перезапустите панель настроек.");

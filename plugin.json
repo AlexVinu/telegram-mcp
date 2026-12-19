@@ -2,5 +2,5 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "telegram-mcp",
   "version": "1.0.0",
-  "description": "Чтение выбранных владельцем чатов Telegram на Mac"
+  "description": "Чтение выбранных владельцем чатов Telegram на этом устройстве"
 }

@@ -57,7 +57,10 @@ def configure_mac(enabled, discovery=False):
         shutil.copyfile(Path(__file__).with_name(name), runtime/name)
     if live:
         import dot_tunnel
-        shutil.copy2(dot_tunnel.CLIENT,runtime/'tunnel-client')
+        for name in ('tunnel-client', 'cloudflared', 'cloudflared-manifest.json'):
+            source = dot_tunnel.CLIENT.with_name(name)
+            if name == 'tunnel-client' or source.is_file():
+                shutil.copy2(source, runtime/name)
     python = Path(sys.base_prefix)/'bin'/f'python{sys.version_info.major}.{sys.version_info.minor}'
     if not python.is_file():
         python = Path(sys._base_executable)
