@@ -32,7 +32,7 @@ class VaultTests(unittest.TestCase):
         with patch.object(sys, 'platform', 'win32'), patch.dict(sys.modules, win32cred=win), \
                 patch.dict(os.environ, SystemRoot='Windows', UNRELATED_SECRET='private'):
             vault.store(self.key)
-            self.assertEqual(win.CredWrite.call_args.args[0]['CredentialBlob'], self.key.encode('utf-16-le'))
+            self.assertEqual(win.CredWrite.call_args.args[0]['CredentialBlob'], self.key)
             vault.delete()
             win.CredDelete.assert_called_once_with(vault.SERVICE, win.CRED_TYPE_GENERIC, 0)
             env = dot_tunnel.environment(self.key, 'auth')

@@ -46,7 +46,7 @@ def _access(action, key=None):
     kind = win32cred.CRED_TYPE_GENERIC
     if action == 'store':
         win32cred.CredWrite(dict(Type=kind, TargetName=SERVICE, UserName='Telegram MCP',
-                                 CredentialBlob=key.encode('utf-16-le'),
+                                 CredentialBlob=key,  # CredWrite converts str to WCHAR, CredRead returns bytes.
                                  Persist=win32cred.CRED_PERSIST_LOCAL_MACHINE), 0)
     elif action == 'read':
         return win32cred.CredRead(SERVICE, kind, 0)['CredentialBlob'].decode('utf-16-le')

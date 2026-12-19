@@ -8,6 +8,7 @@ import time
 import access
 
 UNIT = 'local.telegram-mcp.sync.service'
+TASK_PREFIX = 'TelegramMCP-'
 MARKER = 'Telegram MCP user sync v1'
 WORKER = Path(__file__).with_name('worker.py').resolve()
 
@@ -86,7 +87,7 @@ def windows(enabled, live):
 
 def schedule(scheduler, user, enabled, live):
     folder = scheduler.GetFolder('\\')
-    name = 'TelegramMCP-' + user
+    name = TASK_PREFIX + user
     for task in folder.GetTasks(1):  # Include hidden tasks when checking for collisions.
         if task.Name.casefold() != name.casefold():
             continue

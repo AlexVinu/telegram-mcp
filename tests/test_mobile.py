@@ -16,7 +16,6 @@ class MobileTests(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.object(access, 'HOME', Path(tmp)))
-        self.enterContext(patch.object(sys, 'platform', 'linux'))
         self.enterContext(patch('builtins.print'))
         self.startup = self.enterContext(patch.object(dot_setup.startup, 'configure'))
         self.backend = self.enterContext(patch.object(dot_setup.vault, '_access'))

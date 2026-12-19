@@ -49,8 +49,6 @@ def listen(key):
 
 
 def main():
-    if sys.platform != 'linux':
-        sys.exit('Мобильный режим требует Linux-окружение на Android.')
     access.HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (access.HOME / 'worker.lock').open('a') as lock:
         host.exclusive(lock)
@@ -65,6 +63,8 @@ def main():
 
 
 if __name__ == '__main__':
+    if sys.platform != 'linux':
+        sys.exit('Мобильный режим требует Linux-окружение на Android.')
     try:
         main()
     except (KeyboardInterrupt, asyncio.CancelledError):
