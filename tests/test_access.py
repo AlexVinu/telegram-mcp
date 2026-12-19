@@ -38,7 +38,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             await client.initialize()
             tools = {t.name:t for t in (await client.list_tools()).tools}
             self.assertEqual(set(tools), {"read_messages","list_chats","synced_messages",
-                                          "show_telegram","open_telegram_settings"})
+                                          "show_telegram","open_telegram_settings","telegram_dot_status"})
             uri = tools["show_telegram"].meta["ui"]["resourceUri"]
             resource = (await client.read_resource(uri)).contents[0]
             self.assertEqual(resource.mimeType, "text/html;profile=mcp-app")

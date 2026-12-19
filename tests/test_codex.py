@@ -66,6 +66,25 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(config['args'][-1], str(path / 'src/server.py'))
         self.assertFalse(list(market.rglob('*.session')))
 
+    def test_combined_catalog_and_upgrade(self):
+        uid = 'asdk_app_' + '1' * 32
+        market = install_codex.marketplace(self.home, Path(sys.executable), uid)
+        plugin = market / 'plugins' / install_codex.PLUGIN
+        install_codex.marketplace(self.home, Path(sys.executable))
+        manifest = json.loads((plugin / '.codex-plugin/plugin.json').read_text())
+        self.assertTrue((plugin / manifest['mcpServers']).exists())
+        link = json.loads((plugin / manifest['apps']).read_text())['apps']['telegram_mac']
+        self.assertEqual(link, dict(id=uid, required=False))
+        with self.assertRaises(SystemExit):
+            install_codex.marketplace(self.home, Path(sys.executable), 'invalid')
+
+    def test_status_excludes_private_data(self):
+        access.save('delivery.json', dict(status=200, stamp=123, secret='hidden'))
+        result = server.telegram_dot_status()
+        self.assertEqual(result['last_http_status'], 200)
+        self.assertNotIn('hidden', str(result))
+        self.assertEqual(result['subscriptions'], 0)
+
     def test_do_not_replace_unrelated_folder(self):
         with self.assertRaises(SystemExit):
             install_codex.runtime(self.home)

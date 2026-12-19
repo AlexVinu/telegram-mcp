@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 # Include paths already tracked by Git even if a later .gitignore would hide them.
 PRIVATE = (
-    "mcp.json", "api.json", "access.json", "telegram.session", "telegram.session-journal",
+    ".app.json", ".mcp.json", "mcp.json", "api.json", "access.json", "telegram.session", "telegram.session-journal",
     "events.sqlite", "events.sqlite-wal", "inbox.json", "tunnel.json", "pending-tunnel.json",
     "dot.yaml", "health.url", ".env", ".env.local", "cloud/.secrets.json",
     "cloud/.dev.vars", "cloud/personal.json", "cloud/wrangler.json", "northflank.json",

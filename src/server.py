@@ -51,6 +51,18 @@ def open_telegram_settings() -> str:
 
 
 @mcp.tool(annotations=readonly)
+def telegram_dot_status() -> dict:
+    """Check Dot tunnel, active subscriptions and last HTTP delivery without exposing messages."""
+    import settings
+    owner, chats = access.snapshot()
+    state = settings.dot_status(owner)
+    last = state["delivery"]
+    return dict(configured=state["configured"], ready=state["ready"],
+                subscriptions=sum(n for chat, n in state["subscriptions"].items() if chat in chats),
+                last_http_status=last.get("status"), last_delivery_unix=last.get("stamp"))
+
+
+@mcp.tool(annotations=readonly)
 def list_chats() -> list[dict]:
     """List only chats explicitly shared by the owner. IDs are strings."""
     uid, chats = access.snapshot()
