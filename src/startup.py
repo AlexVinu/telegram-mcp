@@ -1,4 +1,4 @@
-"""Install a per-user launchd agent outside macOS-protected Documents."""
+"""Configure user startup. Keep launchd outside macOS-protected Documents."""
 import importlib.util
 import os
 from pathlib import Path
@@ -24,7 +24,8 @@ def installed():
 
 def configure(enabled, discovery=False):
     if sys.platform != 'darwin':
-        raise NotImplementedError
+        import desktop
+        return desktop.configure(enabled, discovery)
     configure_mac(enabled, discovery)
 
 

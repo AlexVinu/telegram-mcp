@@ -80,7 +80,7 @@ def panel(uid, chats, demo=False, selection=None):
                     try:
                         startup.configure(auto and bool(ids))
                     except Exception:
-                        warning = "Права сохранены. Проверьте фоновые объекты macOS и повторите сохранение."
+                        warning = "Права сохранены. Не удалось настроить фоновую задачу. Проверьте автозапуск и повторите сохранение."
                 elif demo:
                     auto = payload.get("auto") is True
                 enabled = requested
