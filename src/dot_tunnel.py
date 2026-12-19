@@ -3,7 +3,8 @@ import asyncio
 import json
 import os
 import re
-import subprocess
+import sys
+import vault
 import threading
 import time
 from pathlib import Path
@@ -14,30 +15,21 @@ from urllib.parse import urlsplit
 import access
 import dot_http
 
-SERVICE='local.telegram-mcp.dot'
-CLIENT=Path(__file__).with_name('tunnel-client')
+BINARY = 'tunnel-client.exe' if sys.platform == 'win32' else 'tunnel-client'
+CLIENT = Path(__file__).with_name(BINARY)
 if not CLIENT.exists():
-    CLIENT=Path(__file__).resolve().parents[1]/'.venv/openai/tunnel-client'
+    CLIENT = Path(__file__).resolve().parents[1] / '.venv/openai' / BINARY
 
 
-def account():
-    return str(os.getuid())
-
-
-def credential():
-    p=subprocess.run(['/usr/bin/security','find-generic-password','-a',account(),'-s',SERVICE,'-w'],
-                     capture_output=True,timeout=45,check=True)
-    return p.stdout.decode().strip()
-
-
-def store(key):
-    if not re.fullmatch(r'sk-[a-zA-Z0-9_-]{20,512}',key) or key.startswith('sk-admin-'):
-        raise ValueError('Нужен ограниченный runtime-ключ.')
-    # Interactive stdin prevents the secret from appearing in the process list.
-    command=f'add-generic-password -U -a {account()} -s {SERVICE} -w {key}\n'
-    subprocess.run(['/usr/bin/security','-i'],input=command.encode(),capture_output=True,check=True,timeout=60)
-    if credential()!=key:
-        raise ValueError('Не удалось сохранить ключ')
+def environment(key, auth):
+    env = dict(HOME=str(Path.home()), PATH='/usr/bin:/bin',
+               CONTROL_PLANE_API_KEY=key, TG_LOCAL_KEY=auth)
+    if sys.platform == 'win32':
+        for name in ('SystemRoot', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'TMP'):
+            if name in os.environ:
+                env[name] = os.environ[name]
+        env['PATH'] = str(Path(env['SystemRoot']) / 'System32')
+    return env
 
 
 def profile(server,tid):
@@ -72,7 +64,7 @@ def bridge(tid,key):
         thread.start()
         try:
             path=profile(server,tid)
-            env=dict(HOME=str(Path.home()),PATH='/usr/bin:/bin',CONTROL_PLANE_API_KEY=key,TG_LOCAL_KEY=server.auth)
+            env=environment(key, server.auth)
             yield path,env
         finally:
             server.shutdown()
@@ -100,7 +92,7 @@ async def run():
         return
     while True:
         try:
-            key=await asyncio.to_thread(credential)
+            key=await asyncio.to_thread(vault.credential)
             with bridge(tid,key) as (path,env):
                 (access.HOME/'health.url').unlink(missing_ok=True)
                 proc=await asyncio.create_subprocess_exec(str(CLIENT),'run','--config',str(path),env=env,

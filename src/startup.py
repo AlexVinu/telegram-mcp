@@ -52,7 +52,7 @@ def configure_mac(enabled, discovery=False):
         source = Path(importlib.util.find_spec(name).origin).parent
         shutil.copytree(source, runtime/name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
     live = bool((discovery or access.load('access.json').get('events')) and access.load('tunnel.json').get('id'))
-    for name in ('host.py','access.py','local_sync.py','dot_events.py','dot_tunnel.py','dot_http.py','dot_live.py'):
+    for name in ('host.py','vault.py','access.py','local_sync.py','dot_events.py','dot_tunnel.py','dot_http.py','dot_live.py'):
         shutil.copyfile(Path(__file__).with_name(name), runtime/name)
     if live:
         import dot_tunnel

@@ -6,6 +6,8 @@ import sys
 import access
 import dot_tunnel as tunnel
 import startup
+import vault
+from dot_http import SERVER_NAME
 
 
 def main():
@@ -18,7 +20,7 @@ def main():
     print('https://platform.openai.com/settings/organization/tunnels')
     print('Для отключения и удаления подписок введите ВЫКЛ.')
     if existing:
-        print('Telegram Mac · '+existing)
+        print(SERVER_NAME+' · '+existing)
     tid=input('Enter — использовать этот туннель, либо введите другой ID: ' if existing else 'ID туннеля: ').strip() or existing or ''
     if tid=='ВЫКЛ':
         disconnect(policy)
@@ -29,15 +31,15 @@ def main():
         sys.exit('Установите официальный tunnel-client в .venv/openai по инструкции docs/dot.md.')
     print('https://platform.openai.com/settings/organization/api-keys')
     key=getpass('Ограниченный ключ с Tunnels Read + Use (ввод скрыт): ').strip()
-    if not re.fullmatch(r'sk-[a-zA-Z0-9_-]{20,512}',key) or key.startswith('sk-admin-'):
-        sys.exit('Нужен runtime-ключ.')
+    vault.validate(key)
     if access.load('tunnel.json').get('id') not in (None,tid):
         sys.exit('Сначала отключите прежний туннель командой ВЫКЛ.')
     # Test the local transport without serializing the credential to disk.
     with tunnel.bridge(tid,key) as (path,env):
         subprocess.run([str(tunnel.CLIENT),'doctor','--config',str(path)],env=env,
                        timeout=40,capture_output=True,check=True)
-    tunnel.store(key)
+    vault.store(key)
+    (access.HOME / 'health.url').unlink(missing_ok=True)
     access.save('tunnel.json',dict(id=tid))
     startup.configure(True, discovery=not policy.get('events'))
     print('Локальная проверка пройдена. Ожидаю готовности туннеля…')
@@ -45,11 +47,11 @@ def main():
     for _ in range(30):
         time.sleep(1)
         if tunnel.ready():
-            print('Туннель готов. Добавьте Telegram Mac через Plugins → Add custom MCP server → Tunnel.')
+            print(f'Туннель готов. Добавьте {SERVER_NAME} через Plugins → Add custom MCP server → Tunnel.')
             if not policy.get('events'):
-                print('Выберите чаты в «Личный Telegram.command» и включите События Dot.')
+                print('Выберите чаты в панели настроек и включите События Dot.')
             return
-    sys.exit('Готовность не подтверждена. Проверьте права ключа, сеть и доступ к Связке ключей.')
+    sys.exit('Готовность не подтверждена. Проверьте права ключа, сеть и доступ к хранилищу ключей.')
 
 
 def disconnect(policy):
@@ -58,9 +60,13 @@ def disconnect(policy):
         local_sync.select(policy['account'],policy['chats'],policy.get('auto',False))
     access.save('tunnel.json',{})
     access.save('tunnel-state.json',{})
-    startup.configure(bool(policy.get('auto') and policy['chats']))
-    subprocess.run(['/usr/bin/security','delete-generic-password','-a',tunnel.account(),'-s',tunnel.SERVICE],
-                   capture_output=True)
+    try:
+        startup.configure(bool(policy.get('auto') and policy['chats']))
+    finally:
+        try:
+            vault.delete()
+        except Exception:
+            sys.exit('Удаление локального ключа не подтверждено. Отзовите ключ в OpenAI Platform.')
     print('Локальная доставка отключена. Отзовите ключ также в OpenAI Platform.')
 
 
@@ -68,4 +74,4 @@ if __name__=='__main__':
     try:
         main()
     except (Exception,KeyboardInterrupt) as exc:
-        sys.exit('Подключение не подтверждено. Проверьте настройки и Связку ключей. '+type(exc).__name__)
+        sys.exit('Подключение не подтверждено. Проверьте настройки и хранилище ключей. '+type(exc).__name__)

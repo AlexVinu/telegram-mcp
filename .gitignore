@@ -63,3 +63,4 @@ wrangler.jsonc
 wrangler.toml
 cloud/personal.json
 cloud/.personal/
+tunnel-client.exe
